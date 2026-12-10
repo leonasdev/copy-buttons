@@ -8,6 +8,8 @@ a removed or renamed setting option, or a changed default, is a major version.
 
 ## [Unreleased]
 
+## [1.6.3] - 2026-12-10
+
 ### Fixed
 
 - A table in a list item is copied in boxes, as Claude Code 2.1.341 draws it
@@ -228,7 +230,8 @@ a removed or renamed setting option, or a changed default, is a major version.
 - Tables copy as spreadsheet rows, or as drawn.
 - Settings: `icon`, `replyFormat`, `copiedNotice`.
 
-[Unreleased]: https://github.com/leonasdev/copy-buttons/compare/v1.6.2...HEAD
+[Unreleased]: https://github.com/leonasdev/copy-buttons/compare/v1.6.3...HEAD
+[1.6.3]: https://github.com/leonasdev/copy-buttons/compare/v1.6.2...v1.6.3
 [1.6.2]: https://github.com/leonasdev/copy-buttons/compare/v1.6.1...v1.6.2
 [1.6.1]: https://github.com/leonasdev/copy-buttons/compare/v1.6.0...v1.6.1
 [1.6.0]: https://github.com/leonasdev/copy-buttons/compare/v1.5.7...v1.6.0
