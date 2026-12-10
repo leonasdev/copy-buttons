@@ -85,6 +85,8 @@ before is left as it is; `git diff tests/fixtures/` shows one drawn otherwise.
 - A reply holding tables in list items and quotes, and text in other scripts
   (`dev/samples/11-nested-tables.md` and `12-scripts.md`): each table its own
   buttons; below Hindi, tmux draws the reply a row lower.
+- Tables first in a list item, deep in a list, and in a list in a quote
+  (`dev/samples/16-item-tables.md`): each table its own buttons.
 - Lists seven deep and a table of 205 rows (`dev/samples/13-deep-lists.md`
   and `14-long-table.md`): the table's card over all its rows,
   `… 5 more rows not shown` included.

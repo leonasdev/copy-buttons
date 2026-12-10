@@ -114,12 +114,16 @@ widths from 30 to 130 (`tests/fixtures/`):
   before, in `columns`, so the reply's rows wrapped a line's end again).
 - At most 200 data rows are drawn, then `… N more rows not shown`, in boxes
   or as lines (after a rule there).
-- A table inside a list item or a quote is drawn as `hooks/table.ts` `piped()`
-  lays it out: as Markdown (`| a | b |` lines, `|---|` under the header, each
-  column its widest cell, 3 at least, every cell the header's too as its
-  column aligns), never narrowed, its rows wrapped like any text. In a list
-  item it is drawn at column 0, like code, and touches the text above it when
-  the Markdown does; in a quote each row reads `▎ ` + the row.
+- A table inside a list item, at any depth, is drawn in boxes as one outside
+  a list, narrowed or drawn as lines alike, at column 0 like code; it touches
+  the text above it when the Markdown does, and a table first in its item is
+  drawn under the item's marker, alone on its row (Claude Code 2.1.341; before,
+  as in a quote).
+- A table inside a quote, or in a list in a quote, is drawn as
+  `hooks/table.ts` `piped()` lays it out: as Markdown (`| a | b |` lines,
+  `|---|` under the header, each column its widest cell, 3 at least, every
+  cell the header's too as its column aligns), never narrowed, its rows
+  wrapped like any text, each reading `▎ ` + the row.
 
 ## What a render hook gets and may draw
 

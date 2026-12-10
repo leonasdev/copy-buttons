@@ -1299,18 +1299,21 @@ test('a reply holding a table too wide for the screen still gives it its own but
   })
 })
 
-// A table in a list item or a quote is drawn as Markdown, at the left edge
-// in a list, never narrowed.
-test('a table in a list item or a quote is drawn as Markdown and has its own buttons', async ($, on) => {
+// A table in a list item is drawn in boxes at the left edge (Claude Code
+// 2.1.341 on), narrowed as one outside a list; in a quote as Markdown, never
+// narrowed.
+test('a table in a list item is boxed, in a quote drawn as Markdown, and each has its own buttons', async ($, on) => {
   engine(on)
   const text = `- items:\n\n  ${WIDE_ANSWER.replace(/\n/g, '\n  ')}\n\n> | x |\n> |--:|\n> | 10 |\n\n\`\`\`sh\nls\n\`\`\``
   const layout = layOut(text, 60)
   expect(layout.rows.map(row => row.trimEnd())).toEqual([
     '- items:',
     '',
-    '| name | note                                        |',
-    '|------|---------------------------------------------|',
-    '| a    | the quick brown fox jumps over the lazy dog |',
+    '┌──────┬─────────────────────────────────────────────┐',
+    '│ name │                    note                     │',
+    '├──────┼─────────────────────────────────────────────┤',
+    '│ a    │ the quick brown fox jumps over the lazy dog │',
+    '└──────┴─────────────────────────────────────────────┘',
     '',
     '▎ |   x |',
     '▎ |-----|',

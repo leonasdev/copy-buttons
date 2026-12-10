@@ -8,6 +8,13 @@ a removed or renamed setting option, or a changed default, is a major version.
 
 ## [Unreleased]
 
+### Fixed
+
+- A table in a list item is copied in boxes, as Claude Code 2.1.341 draws it
+  (before, as Markdown), and a reply holding one keeps its blocks' own
+  buttons, laid out as tall as drawn. On Claude Code 2.1.340 and before, which draw such a
+  table as Markdown, `rendered` copies it boxed.
+
 ## [1.6.2] - 2026-11-24
 
 ### Fixed
