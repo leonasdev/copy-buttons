@@ -117,14 +117,14 @@ function endsApart(item: Tokens.ListItem | undefined): boolean {
   return last?.type === 'space' || last?.type === 'heading' || last?.type === 'table'
 }
 
-function list(token: Tokens.List, depth: number): Line[] {
+function list(token: Tokens.List, depth: number, isQuoted: boolean): Line[] {
   const lines: Line[] = []
   const start = typeof token.start === 'number' ? token.start : 1
   token.items.forEach((item, i) => {
     const marker = token.ordered ? `${ordinal(start + i, depth, start, start + token.items.length - 1)}.` : '-'
     const lead = `${marker} ${item.task ? `[${item.checked ? 'x' : ' '}] ` : ''}`
     const pad = ' '.repeat(marker.length + 1)
-    const body = blocks(item.tokens, depth + 1, true, true).map(asText)
+    const body = blocks(item.tokens, depth + 1, true, true, isQuoted).map(asText)
     // A blank line before an item after one that ends in a blank line, a
     // heading or a table.
     if (i > 0 && endsApart(token.items[i - 1])) lines.push({ text: '' })
@@ -135,7 +135,9 @@ function list(token: Tokens.List, depth: number): Line[] {
         : { indent: 0, cell: pad.length, ...(isFirst ? { marker } : {}) }
     body.forEach((line, j) => {
       const hang = pad.length + (line.hang ?? 0)
-      if (j === 0) lines.push({ ...line, text: lead + line.text, hang, item: itemOf(line, true) })
+      // A table first in its item is drawn under its marker, alone on its row.
+      if (j === 0 && line.grid !== undefined) lines.push({ text: lead, hang, item: itemOf(line, true) }, line)
+      else if (j === 0) lines.push({ ...line, text: lead + line.text, hang, item: itemOf(line, true) })
       else if (line.isFlush === true || line.text === '') lines.push(line)
       else lines.push({ ...line, text: pad + line.text, hang, item: itemOf(line, false) })
     })
@@ -154,12 +156,14 @@ const gridOf = (token: Tokens.Table): Grid => ({
 export const asPart = (texts: readonly string[], part: 'code' | 'table', more: Omit<Line, 'text'> = {}): Line[] =>
   texts.map((text, i) => ({ ...more, text, part, ...(i === 0 ? { isPartStart: true } : {}) }))
 
-// In boxes, one line holding its cells, drawn where the reply is laid out; in
-// a list item or a quote as Markdown, at the left edge like code.
-function table(token: Tokens.Table, isInside: boolean): Line[] {
+// In boxes, one line holding its cells, drawn where the reply is laid out, at
+// the left edge in a list item (Claude Code 2.1.341 on; it drew them as
+// Markdown before); in a quote, a list's in one too, as Markdown at the left
+// edge like code.
+function table(token: Tokens.Table, isInside: boolean, isQuoted: boolean): Line[] {
   const grid = gridOf(token)
-  if (isInside) return asPart(piped(grid), 'table', { isFlush: true })
-  return [{ text: '', part: 'table', isPartStart: true, grid }]
+  if (isQuoted) return asPart(piped(grid), 'table', { isFlush: true })
+  return [{ text: '', part: 'table', isPartStart: true, grid, ...(isInside ? { isFlush: true as const } : {}) }]
 }
 
 // A fence whose info the highlighter does not know has the info on a row of
@@ -169,7 +173,7 @@ function infoRow(token: Tokens.Code): string[] {
   return info !== '' && !isHighlighted(info) ? [info] : []
 }
 
-function block(token: Token, depth: number, isInside: boolean): Line[] {
+function block(token: Token, depth: number, isInside: boolean, isQuoted: boolean): Line[] {
   switch (token.type) {
     case 'heading':
     case 'paragraph':
@@ -181,7 +185,7 @@ function block(token: Token, depth: number, isInside: boolean): Line[] {
     case 'hr':
       return [{ text: '---' }]
     case 'blockquote':
-      return blocks(token.tokens, depth, true).map(line => ({
+      return blocks(token.tokens, depth, true, false, true).map(line => ({
         ...line,
         text: line.text === '' ? '▎' : `▎ ${line.text}`,
         isFlush: true as const,
@@ -189,9 +193,9 @@ function block(token: Token, depth: number, isInside: boolean): Line[] {
         ...(line.part === 'code' ? { codeAt: (line.codeAt ?? 0) + 2 } : {}),
       }))
     case 'list':
-      return list(token as Tokens.List, depth)
+      return list(token as Tokens.List, depth, isQuoted)
     case 'table':
-      return table(token as Tokens.Table, isInside)
+      return table(token as Tokens.Table, isInside, isQuoted)
     case 'space':
       return []
     default:
@@ -235,7 +239,7 @@ function gone(tokens: readonly Token[]): Set<Token> {
   return out
 }
 
-function blocks(tokens: readonly Token[] | undefined, depth: number, isInside = false, isItem = false): Line[] {
+function blocks(tokens: readonly Token[] | undefined, depth: number, isInside = false, isItem = false, isQuoted = false): Line[] {
   const lines: Line[] = []
   const isGone = isItem ? new Set((tokens ?? []).filter(isBlank)) : gone(tokens ?? [])
   const goneLine: Line = { text: '', part: 'code', isPartStart: true, isGone: true }
@@ -250,7 +254,7 @@ function blocks(tokens: readonly Token[] | undefined, depth: number, isInside = 
       lines.push(goneLine)
       continue
     }
-    const drawn = isGone.has(token) ? [goneLine] : block(token, depth, isInside)
+    const drawn = isGone.has(token) ? [goneLine] : block(token, depth, isInside, isQuoted)
     if (drawn.length === 0) continue
     const isBoxed = !isInside && (isSetApart(previous) || isSetApart(token))
     const isSpaced = isApart || previous?.type === 'heading' || isBoxed
