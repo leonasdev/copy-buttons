@@ -1422,6 +1422,10 @@ test('a reply drawn with blocks that scroll keeps their own buttons, with no car
   expect(copied).toEqual([wide])
   expect((await blockButton(ui, 'part-0'))?.trim()).toBe('✓')
   expect(await ui.find({ type: 'Box', key: 'mark-part-0' })).toBeUndefined()
+  // No Box lies over its rows, to leave the pointer to the engine's scrolling.
+  expect(await ui.find({ type: 'Box', key: 'scope-0' })).toBeUndefined()
+  expect(await ui.find({ type: 'Box', key: 'scope-1' })).toBeDefined()
+  expect(await ui.find({ type: 'Box', key: 'reply' })).toBeDefined()
   // The other's rows are the plugin's to redraw.
   await ui.pointer({ type: 'down', x: 0, y: 0, button: 'left', in: 'part-1' })
   expect(await ui.find({ type: 'Box', key: 'mark-part-1' })).toBeDefined()

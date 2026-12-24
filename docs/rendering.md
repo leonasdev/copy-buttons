@@ -95,6 +95,9 @@ and on third-party providers; `CLAUDE_CODE_HORIZONTAL_SCROLL=0` turns it off,
   is drawn there. The blank rows around the block stay as they were.
 - Scrolled, all its rows move together, cut with a `…` at the left too. A
   plugin is not told how far, so such a block gets no flash.
+- A plugin's Box placed over such a block takes the pointer from it: no
+  scrollbar shows and the wheel does not move it. So it gets no hover scope of
+  its own; the reply's own Box, its parent, is its scope.
 - A code block scrolls when a line is wider than the row, spaces at its end not
   counted; but if its first line as wide as the row or wider is over 200
   columns, it wraps as before. One in a quote always wraps.

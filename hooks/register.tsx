@@ -472,12 +472,18 @@ export const register: Register = (on, options) => {
     // shows no hole. A Box placed past the rows the viewport shows is held at
     // its edge, over other rows, so a block is drawn only as far as it shows,
     // its button on its first row there.
-    const scopeOf = (block: Block) => `${e.requestId}:part-${block.index}`
+    // A block that scrolls sideways has no scope over its rows: a Box there
+    // takes the pointer from the engine's block, which then neither scrolls nor
+    // shows its scrollbar. Its buttons show while the pointer is anywhere in
+    // the reply, whose own Box is the scope: a parent takes nothing from it.
+    const scrollScope = `${e.requestId}:scrolling`
+    const hasScrolling = blocks.some(block => block.isScrolled === true)
+    const scopeOf = (block: Block) => (block.isScrolled === true ? scrollScope : `${e.requestId}:part-${block.index}`)
     const shown = blocks.flatMap(block => {
       const part = onScreenPart(block, e.props.onScreen)
       return part === undefined ? [] : [{ block, ...part }]
     })
-    const scopes = shown.map(({ block, from, lines }) => (
+    const scopes = shown.filter(({ block }) => block.isScrolled !== true).map(({ block, from, lines }) => (
       <Box key={`scope-${block.index}`} position="absolute" top={from} left={0} width={block.right} height={lines.length} hover={{ scope: scopeOf(block) }} />
     ))
     const marks = shown.flatMap(({ block, from, lines }) => {
@@ -535,7 +541,13 @@ export const register: Register = (on, options) => {
             {scopes}
           </Box>
         )}
-        {drawn}
+        {hasScrolling ? (
+          <Box key="reply" flexDirection="column" hover={{ scope: scrollScope }}>
+            {drawn}
+          </Box>
+        ) : (
+          drawn
+        )}
         <Box height={0} width="100%" position="relative">
           {marks}
           {notice !== undefined && (
