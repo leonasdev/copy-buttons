@@ -8,6 +8,8 @@ a removed or renamed setting option, or a changed default, is a major version.
 
 ## [Unreleased]
 
+## [1.6.4] - 2026-12-24
+
 ### Fixed
 
 - A reply with a code block or table too wide for the screen, which Claude Code
@@ -238,7 +240,8 @@ a removed or renamed setting option, or a changed default, is a major version.
 - Tables copy as spreadsheet rows, or as drawn.
 - Settings: `icon`, `replyFormat`, `copiedNotice`.
 
-[Unreleased]: https://github.com/leonasdev/copy-buttons/compare/v1.6.3...HEAD
+[Unreleased]: https://github.com/leonasdev/copy-buttons/compare/v1.6.4...HEAD
+[1.6.4]: https://github.com/leonasdev/copy-buttons/compare/v1.6.3...v1.6.4
 [1.6.3]: https://github.com/leonasdev/copy-buttons/compare/v1.6.2...v1.6.3
 [1.6.2]: https://github.com/leonasdev/copy-buttons/compare/v1.6.1...v1.6.2
 [1.6.1]: https://github.com/leonasdev/copy-buttons/compare/v1.6.0...v1.6.1
