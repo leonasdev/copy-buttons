@@ -80,6 +80,38 @@ and parts must match) keeps a wrong guess from drawing a button on a wrong row.
   them whatever its height, so they could keep their own buttons, but with
   no height to check them against (the guard checks the whole reply's).
 
+## Wide blocks that scroll sideways
+
+Claude Code 2.1.354 announced it (2.1.353 has it too): in fullscreen, a code
+block or a table too wide for the screen scrolls under the mouse. A flag
+Anthropic serves turns it on, so it is off signed out, as the checks run it,
+and on third-party providers; `CLAUDE_CODE_HORIZONTAL_SCROLL=0` turns it off,
+`1` does not turn it on. Taken from a signed-in 2.1.353 in tmux
+(`tests/fixtures/scrolling.ts`):
+
+- A block that scrolls takes a row a line, each wider than the row cut with a
+  `…` at its end (two where a wide character would be halved), and one row
+  more under it, blank until the pointer is over the block, when the scrollbar
+  is drawn there. The blank rows around the block stay as they were.
+- Scrolled, all its rows move together, cut with a `…` at the left too. A
+  plugin is not told how far, so such a block gets no flash.
+- A plugin's Box placed over such a block takes the pointer from it: no
+  scrollbar shows and the wheel does not move it. So it gets no hover scope of
+  its own; the reply's own Box, its parent, is its scope.
+- A code block scrolls when a line is wider than the row, spaces at its end not
+  counted; but if its first line as wide as the row or wider is over 200
+  columns, it wraps as before. One in a quote always wraps.
+- A table is narrowed as before while that cuts no word (East Asian text may be
+  cut anywhere) and no cell passes 4 rows. Else each column is as wide as its
+  widest cell, 50 at most, or its longest word if wider, and the table scrolls;
+  but where those columns fit the screen it is narrowed as before, its cells as
+  tall as they get, and so it is, its words cut, when a word is over 200.
+  `… N more rows not shown` comes before the scrollbar's row.
+
+The plugin lays a reply out both ways and takes the one as tall as the reply.
+Where both are (a line that would wrap once), it goes by what other replies
+told, and until one has, takes the block for one that scrolls.
+
 ## Tables
 
 A table at the reply's left edge is drawn as `hooks/table.ts` `fitted()` lays

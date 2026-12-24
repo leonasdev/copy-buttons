@@ -15,8 +15,9 @@ export type SizesOf = (kind: Span['kind']) => readonly Size[]
 // the reply's left edge, and `size`, which of its kind's sizes it shows;
 // `pastWidest`, where its buttons sit past its widest row, the column they
 // start at on whichever row they are drawn. Else they sit at the screen's
-// right.
-export type Block = { index: number; kind: Span['kind']; top: number; rows: string[]; right: number; size: number; pastWidest?: number }
+// right. `isScrolled` marks one that scrolls sideways: how far it is
+// scrolled the plugin is not told, so its rows on screen may not be `rows`.
+export type Block = { index: number; kind: Span['kind']; top: number; rows: string[]; right: number; size: number; pastWidest?: number; isScrolled?: true }
 
 // Columns a row of the reply takes, its two of indent counted and the space
 // a wrap leaves at its end not.
@@ -33,10 +34,10 @@ const fitsAtRight = (rows: readonly string[], row: number, size: Size, columns: 
 // the row leaves room. Failing every size, the narrowest over the row's end
 // (`placeOn`). A part `isEmpty` says has nothing to copy gets none.
 export function placeBlocks(layout: Layout, isEmpty: readonly boolean[], columns: number, sizesOf: SizesOf): Block[] {
-  return layout.parts.flatMap(({ kind, start, end }, index): Block[] => {
+  return layout.parts.flatMap(({ kind, start, end, isScrolled }, index): Block[] => {
     if (isEmpty[index] === true) return []
     const rows = layout.rows.slice(start, end + 1)
-    const block = { index, kind, top: start + 1, rows }
+    const block = { index, kind, top: start + 1, rows, ...(isScrolled === true ? { isScrolled } : {}) }
     const pastWidest = Math.max(...rows.map(used)) + GAP
     const sizes = sizesOf(kind)
     for (const [size, each] of sizes.entries()) {

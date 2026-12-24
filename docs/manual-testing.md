@@ -90,3 +90,6 @@ before is left as it is; `git diff tests/fixtures/` shows one drawn otherwise.
 - Lists seven deep and a table of 205 rows (`dev/samples/13-deep-lists.md`
   and `14-long-table.md`): the table's card over all its rows,
   `… 5 more rows not shown` included.
+- Signed in, where wide blocks scroll sideways: a code block and a table wider
+  than the window have their own buttons, at rest and scrolled, and the
+  scrollbar still shows and drags.

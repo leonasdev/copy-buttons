@@ -1,4 +1,4 @@
-import { widthOf, wrapAnsi } from './width'
+import { clip, widestRun, widthOf, wrapAnsi } from './width'
 
 // A table drawn as the terminal draws it: whole, to copy, or fitted to a
 // screen, narrowed or turned into lines when it is too wide; in a list item
@@ -15,6 +15,12 @@ const SPARE = 4
 const NARROWEST = 3
 const TALLEST = 4
 const MOST = 200
+
+// Where wide blocks scroll sideways: the widest a column grows for text that
+// can wrap, and the widest word a table scrolls for (past it, words are cut
+// as they are where nothing scrolls).
+const ROOMY = 50
+export const WIDEST_SCROLLED = 200
 
 // Padded to `width` as the column aligns; a text as wide or wider is left as
 // it is.
@@ -126,7 +132,15 @@ function asLines(grid: Grid, rows: string[][], hidden: number, columns: number):
 // of its widest; else the longest words, each cut to one width, the widest
 // that fits them in the room, words broken (as from Claude Code 2.1.326). Where a cell then wraps past four rows, or the table
 // is still too wide, it is drawn as lines instead.
-export function fitted(grid: Grid, columns: number): string[] {
+export const fitted = (grid: Grid, columns: number): string[] => drawn(grid, columns, false).rows
+
+// The table as above, or, where the terminal scrolls wide blocks sideways
+// (`canScroll`), as it draws it there: a table whose words would be cut, or
+// that would be drawn as lines, keeps its boxes, each column as wide as its
+// widest cell, fifty at most, or its longest word if wider, its rows running
+// past the screen's edge (`isScrolled`, the rows cut there). One such boxes
+// would fit is narrowed as above, however tall.
+export function drawn(grid: Grid, columns: number, canScroll: boolean): { rows: string[]; isScrolled: boolean } {
   const rows = grid.rows.slice(0, MOST)
   const hidden = grid.rows.length - rows.length
   const count = grid.header.length
@@ -150,9 +164,23 @@ export function fitted(grid: Grid, columns: number): string[] {
       widths = fewest.map(width => Math.min(width, cap))
     }
   }
+  const withMore = (lines: string[]) => (hidden > 0 ? [...lines, moreRows(hidden)] : lines)
   const wrapped = wrapCells(grid, rows, widths, isHard)
-  if (wrapped.some(cells => cells.some(lines => lines.length > TALLEST))) return asLines(grid, rows, hidden, columns)
+  const isTall = wrapped.some(cells => cells.some(lines => lines.length > TALLEST))
   const lines = boxes(grid, wrapped, widths)
-  if (Math.max(...lines.map(widthOf)) > columns - SPARE) return asLines(grid, rows, hidden, columns)
-  return hidden > 0 ? [...lines, moreRows(hidden)] : lines
+  const isWide = Math.max(...lines.map(widthOf)) > columns - SPARE
+  if (canScroll) {
+    const runs = widest(grid, rows, widestRun)
+    const isCut = runs.some((run, c) => run > (widths[c] ?? 0))
+    if (!isTall && !isWide && !isCut) return { rows: withMore(lines), isScrolled: false }
+    const roomy = most.map((width, c) => Math.max(runs[c] ?? 0, Math.min(width, ROOMY)))
+    const isRoomy = sum(roomy) + 1 + count * 3 > columns - SPARE
+    if (isRoomy && runs.every(run => run <= WIDEST_SCROLLED)) {
+      const whole = withMore(boxes(grid, wrapCells(grid, rows, roomy, true), roomy))
+      return { rows: whole.map(row => clip(row, columns - 2)), isScrolled: true }
+    }
+    if (!isWide) return { rows: withMore(lines), isScrolled: false }
+  }
+  if (isTall || isWide) return { rows: asLines(grid, rows, hidden, columns), isScrolled: false }
+  return { rows: withMore(lines), isScrolled: false }
 }
