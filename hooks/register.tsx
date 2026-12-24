@@ -152,19 +152,42 @@ function partsOf(requestId: string, text: string): Parts {
 }
 
 // A final answer's rows at a width, laid out once per text and width.
-const layouts = new Map<string, { text: string; columns: number; layout: Layout }>()
+// Claude Code scrolls wide blocks sideways or wraps them, as a flag of its
+// own, its version and the person's environment have it, and tells no plugin
+// which: laid out both ways, `scrolled` left out where nothing is too wide.
+type Layouts = { wrapped: Layout; scrolled?: Layout }
+const layouts = new Map<string, { text: string; columns: number; both: Layouts }>()
 
-function layoutOf(requestId: string, text: string, columns: number): Layout {
+function layoutsOf(requestId: string, text: string, columns: number): Layouts {
   const known = layouts.get(requestId)
-  if (known?.text === text && known.columns === columns) return known.layout
-  const layout = layOut(text, columns)
-  layouts.set(requestId, { text, columns, layout })
-  return layout
+  if (known?.text === text && known.columns === columns) return known.both
+  const wrapped = layOut(text, columns)
+  const scrolled = layOut(text, columns, true)
+  const both = scrolled.rows.join('\n') === wrapped.rows.join('\n') ? { wrapped } : { wrapped, scrolled }
+  layouts.set(requestId, { text, columns, both })
+  return both
 }
 
-// Whether a reply's laid-out height was the engine's at a width, by
-// `<requestId>:<columns>`: the engine says so only once it has drawn it.
-const agreed = new Map<string, boolean>()
+// Whether this Claude Code scrolls wide blocks, once a reply only one of the
+// two layouts is as tall as has told.
+let isScrolling: boolean | undefined
+
+// The layout as tall as the engine drew the reply, none if neither is. Where
+// both are (a line that would wrap once takes two rows either way), the one
+// other replies told of; until one has, the scrolled, whose card is not
+// drawn: a wrong card would cover the reply's text.
+function drawnAs({ wrapped, scrolled }: Layouts, height: number): Layout | undefined {
+  const isWrapped = wrapped.rows.length + 1 === height
+  if (scrolled === undefined) return isWrapped ? wrapped : undefined
+  const isScrolled = scrolled.rows.length + 1 === height
+  if (isWrapped !== isScrolled) isScrolling = isScrolled
+  if (isWrapped && isScrolled) return isScrolling === false ? wrapped : scrolled
+  return isScrolled ? scrolled : isWrapped ? wrapped : undefined
+}
+
+// The height the engine drew a reply at a width, by `<requestId>:<columns>`:
+// it says so only once it has drawn it.
+const heights = new Map<string, number>()
 
 // A code block's own button reads `copy`; a table's three, one under
 // another, read the format each copies: `markdown` as Claude wrote it,
@@ -356,13 +379,13 @@ export const register: Register = (on, options) => {
     let blocks: Block[] = []
     let height = 0
     if (blockButtons !== 'end-of-answer' && Number.isFinite(columns)) {
-      const layout = layoutOf(e.requestId, text, columns)
-      height = layout.rows.length + 1
       const at = `${e.requestId}:${columns}`
       const of = e.props.onScreen?.of
-      if (of !== undefined) agreed.set(at, of === height)
-      const isSame = layout.parts.map(span => span.kind).join() === parts.map(part => part.kind).join()
-      if (agreed.get(at) === true && isSame) {
+      if (of !== undefined) heights.set(at, of)
+      height = heights.get(at) ?? 0
+      const layout = height === 0 ? undefined : drawnAs(layoutsOf(e.requestId, text, columns), height)
+      const isSame = layout?.parts.map(span => span.kind).join() === parts.map(part => part.kind).join()
+      if (layout !== undefined && isSame) {
         blocks = placeBlocks(layout, parts.map(isEmpty), columns, sizesOf)
       }
     }
@@ -474,7 +497,8 @@ export const register: Register = (on, options) => {
         return { name: name(i), top: from - height + i, item, width, isDone }
       })
       const isCopied = drawnButtons.some(button => button.isDone)
-      const isFlashed = isCopied && isFlashing
+      // One that scrolls gets no card: scrolled aside, its rows are not ours.
+      const isFlashed = isCopied && isFlashing && block.isScrolled !== true
       const isPinned = isCopied || (blockButtons === 'always' && !isOver)
       // The card's rows end a column past the widest; buttons from there on
       // are beside it.

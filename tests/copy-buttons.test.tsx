@@ -13,6 +13,7 @@ import { fold, useReader, verdictIn } from '../hooks/transcript'
 import { onScreenPart, placeBlocks, placeOn } from '../hooks/place'
 import { layOut, wrap } from '../hooks/wrap'
 import * as samples from './fixtures/samples'
+import * as scrolling from './fixtures/scrolling'
 import * as deep from './fixtures/deep'
 import * as nested from './fixtures/nested'
 import * as tmuxAgents from './fixtures/tmux-agents'
@@ -1379,4 +1380,50 @@ test('in the text style a block\'s own buttons read copy, and a table\'s copy an
   const names = ['part-0', 'part-0:1', 'part-0:2']
   expect(await Promise.all(names.map(name => blockButton(table, name)))).toEqual(['copy markdown', 'copy sheet', 'copy boxed'])
   await table.unmount()
+})
+
+// Wide blocks that scroll sideways, as Claude Code draws them signed in.
+for (const { name, answer, rows } of scrolling.heights) {
+  test(`${name}: as many rows as the terminal drew, scrolling wide blocks`, () => {
+    const laidOut = Object.keys(rows).map(columns => [columns, layOut(answer, Number(columns), true).rows.length])
+    expect(Object.fromEntries(laidOut)).toEqual(rows)
+  })
+}
+
+test('blocks that scroll lay out as the terminal drew them at rest', () => {
+  for (const { answer, columns, rows } of scrolling.screens) {
+    expect(layOut(answer, columns, true).rows.map(row => row.trimEnd())).toEqual(rows)
+  }
+})
+
+test('a block that scrolls ends above its scrollbar, and wraps where nothing scrolls', () => {
+  const text = ['A', '', '```', 'x', 'y'.repeat(120), '```', '', 'B'].join('\n')
+  expect(layOut(text, 80, true).parts).toEqual([{ kind: 'code', start: 2, end: 3, isScrolled: true }])
+  expect(layOut(text, 80).parts).toEqual([{ kind: 'code', start: 2, end: 4 }])
+})
+
+test('a reply drawn with blocks that scroll keeps their own buttons, with no card over their rows', async ($, on) => {
+  engine(on)
+  const copied: string[] = []
+  on('ui.copy', (_, e) => {
+    copied.push(e.text)
+    return { value: { isCopied: true } }
+  })
+  const wide = 'word '.repeat(35).trim()
+  const text = ['A', '', '```', wide, '```', '', '```', 'pwd', '```'].join('\n')
+  // A, a blank row, the wide line cut, its scrollbar's row, a blank row, pwd;
+  // wrapped it would take three rows, not two.
+  expect(layOut(text, 61).rows).toHaveLength(7)
+  const ui = await $.ui.mount({ ...HOVERED, props: { text, isFirstOfReply: true, onScreen: { first: 0, last: 6, of: 7 } } })
+  expect(await rowLabels(ui)).toEqual(['⧉ Reply'])
+  expect((await ui.find({ type: 'Box', key: 'button-part-0' }))?.props.top).toBe(-4)
+  expect((await ui.find({ type: 'Box', key: 'button-part-1' }))?.props.top).toBe(-1)
+  await ui.pointer({ type: 'down', x: 1, y: 0, button: 'left', in: 'part-0' })
+  expect(copied).toEqual([wide])
+  expect((await blockButton(ui, 'part-0'))?.trim()).toBe('✓')
+  expect(await ui.find({ type: 'Box', key: 'mark-part-0' })).toBeUndefined()
+  // The other's rows are the plugin's to redraw.
+  await ui.pointer({ type: 'down', x: 0, y: 0, button: 'left', in: 'part-1' })
+  expect(await ui.find({ type: 'Box', key: 'mark-part-1' })).toBeDefined()
+  await ui.unmount()
 })

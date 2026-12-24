@@ -17,7 +17,9 @@ import type { Grid } from './table'
 // line, its wrapped rows starting with its bar again. A table drawn in boxes
 // is one line holding its cells (`grid`), drawn whole or fitted to the
 // screen's width. An empty code block the terminal draws as nothing is one
-// line too, `isGone`, taking no row: its part is still there to count. A
+// line too, `isGone`, taking no row: its part is still there to count.
+// `isScrolled` marks a line of a block that scrolls sideways, and `isBar` the
+// row kept under it for its scrollbar, no part of the block. A
 // list item's line names the item (`item`): the columns before its marker,
 // its marker's cell (the marker and a space) and, on its first line, the
 // marker, which a narrow screen draws in less room.
@@ -31,6 +33,8 @@ export type Line = {
   codeAt?: number
   isQuote?: true
   isGone?: true
+  isScrolled?: true
+  isBar?: true
   grid?: Grid
   item?: Item
 }

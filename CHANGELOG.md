@@ -8,6 +8,13 @@ a removed or renamed setting option, or a changed default, is a major version.
 
 ## [Unreleased]
 
+### Fixed
+
+- A reply with a code block or table too wide for the screen, which Claude Code
+  now scrolls sideways instead of wrapping, has its blocks' own buttons again,
+  not at the end of the answer. A block that scrolls does not flash when
+  copied; its button still reads `✓`.
+
 ## [1.6.3] - 2026-12-10
 
 ### Fixed

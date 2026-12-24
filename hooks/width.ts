@@ -78,6 +78,34 @@ export function widthOf(text: string): number {
   return cells
 }
 
+// The widest run of a text with no space and no wide character in it, which
+// nothing but a cut can split: East Asian text may wrap between any two.
+export function widestRun(text: string): number {
+  let widest = 0
+  let run = 0
+  for (const grapheme of graphemes(text)) {
+    const width = widthOf(grapheme)
+    run = /^\s/.test(grapheme) || width > 1 ? 0 : run + width
+    widest = Math.max(widest, run)
+  }
+  return widest
+}
+
+// A row cut to `columns`, its last one `…`, as the terminal shows a row that
+// scrolls sideways, at rest: a wide character the cut would halve is `…` too.
+export function clip(row: string, columns: number): string {
+  if (widthOf(row) <= columns) return row
+  let out = ''
+  let used = 0
+  for (const grapheme of graphemes(row)) {
+    const width = widthOf(grapheme)
+    if (used + width > columns - 1) break
+    out += grapheme
+    used += width
+  }
+  return out + '…'.repeat(Math.max(0, columns - used))
+}
+
 // A word wider than the row, broken where the row ends: each character on
 // the row while it fits, a full row closed.
 function breakWord(rows: string[], word: string, columns: number) {
